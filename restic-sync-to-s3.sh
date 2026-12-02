@@ -44,6 +44,7 @@ $MC mirror \
     --remove \
     "$RESTIC_REPO" \
     "$S3_TARGET" >> "$LOGFILE" 2>&1
+RC=$?
 
 END_TIME=$(date "+%Y-%m-%d %H:%M:%S")
 END_TIMESTAMP=$(date +%s)
@@ -51,12 +52,13 @@ DURATION=$((END_TIMESTAMP - START_TIMESTAMP))
 DURATION_MIN=$((DURATION / 60))
 DURATION_SEC=$((DURATION % 60))
 
-if [ $? -eq 0 ]; then
+if [ $RC -eq 0 ]; then
     echo "[$END_TIME] --> S3 sync completed successfully" >> "$LOGFILE"
     echo "[$END_TIME] --> S3 sync completed successfully" >> "$SUMMARY_LOGFILE"
 else
     echo "[$END_TIME] !! ERROR during S3 sync" >> "$LOGFILE"
     echo "[$END_TIME] !! ERROR during S3 sync" >> "$SUMMARY_LOGFILE"
+    /usr/local/bin/homeserver-notify.sh "Backup failed: S3 sync" "mc mirror exit $RC / 로그: $LOGFILE" >> "$LOGFILE" 2>&1
 fi
 
 # ----------------------------

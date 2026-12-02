@@ -36,6 +36,7 @@ restic -r "$RESTIC_REPO" \
     backup \
     --pack-size 64 \
     "$SOURCE_PATH" >> "$LOGFILE" 2>&1
+RC=$?
 
 END_TIME=$(date "+%Y-%m-%d %H:%M:%S")
 END_TIMESTAMP=$(date +%s)
@@ -43,12 +44,13 @@ DURATION=$((END_TIMESTAMP - START_TIMESTAMP))
 DURATION_MIN=$((DURATION / 60))
 DURATION_SEC=$((DURATION % 60))
 
-if [ $? -eq 0 ]; then
+if [ $RC -eq 0 ]; then
     echo "[$END_TIME] --> Backup completed successfully" >> "$LOGFILE"
     echo "[$END_TIME] --> Backup completed successfully" >> "$SUMMARY_LOGFILE"
 else
     echo "[$END_TIME] !! ERROR during restic backup" >> "$LOGFILE"
     echo "[$END_TIME] !! ERROR during restic backup" >> "$SUMMARY_LOGFILE"
+    /usr/local/bin/homeserver-notify.sh "Backup failed: immich restic" "restic exit $RC / 로그: $LOGFILE" >> "$LOGFILE" 2>&1
 fi
 
 # ----------------------------

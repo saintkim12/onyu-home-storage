@@ -45,6 +45,7 @@ LOGFILE="$LOG_DIR/docker-volume-backup.log"              # 상세 로그 (모든
 SUMMARY_LOGFILE="$LOG_DIR/docker-volume-backup-summary.log"  # 요약 로그 (결과만)
 START_TIME=$(date "+%Y-%m-%d %H:%M:%S")
 START_TIMESTAMP=$(date +%s)
+FAILED=""
 
 echo "[$START_TIME] ===== Backup Start =====" >> "$LOGFILE"
 echo "[$START_TIME] ===== Backup Start =====" >> "$SUMMARY_LOGFILE"
@@ -66,14 +67,16 @@ backup_rsync() {
         -e "ssh -o StrictHostKeyChecking=no" \
         root@"$TARGET_IP":"$REMOTE_PATH" \
         "$TARGET_DIR" >> "$LOGFILE" 2>&1
+    local RC=$?
 
     DATE=$(date "+%Y-%m-%d %H:%M:%S")
-    if [ $? -eq 0 ]; then
+    if [ $RC -eq 0 ]; then
         echo "[$DATE] --> Completed: $NAME" >> "$LOGFILE"
         echo "[$DATE] --> Completed: $NAME" >> "$SUMMARY_LOGFILE"
     else
-        echo "[$DATE] !! ERROR during backup of $NAME" >> "$LOGFILE"
-        echo "[$DATE] !! ERROR during backup of $NAME" >> "$SUMMARY_LOGFILE"
+        echo "[$DATE] !! ERROR during backup of $NAME (rsync exit $RC)" >> "$LOGFILE"
+        echo "[$DATE] !! ERROR during backup of $NAME (rsync exit $RC)" >> "$SUMMARY_LOGFILE"
+        FAILED="$FAILED $NAME"
     fi
 }
 
@@ -82,6 +85,33 @@ backup_rsync() {
 # ----------------------------
 backup_rsync "$SERVICE_VM_IP" "$SERVICE_DIR" "service-vm"
 backup_rsync "$ALBUM_VM_IP" "$ALBUM_DIR" "album-vm"
+
+# ----------------------------
+# restic 스냅샷 (rsync 미러는 최신본만 유지하므로 이전 시점은 restic에 보관)
+# ----------------------------
+RESTIC_REPO="/mnt/exthdd02/docker-volume-restic/restic"
+DATE=$(date "+%Y-%m-%d %H:%M:%S")
+echo "[$DATE] --> Starting restic snapshot of $BASE" >> "$LOGFILE"
+restic -r "$RESTIC_REPO" --insecure-no-password backup --tag docker-volume "$BASE" >> "$LOGFILE" 2>&1
+RC=$?
+if [ $RC -eq 0 ]; then
+    restic -r "$RESTIC_REPO" --insecure-no-password forget --tag docker-volume \
+        --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --prune >> "$LOGFILE" 2>&1
+    RC=$?
+fi
+DATE=$(date "+%Y-%m-%d %H:%M:%S")
+if [ $RC -eq 0 ]; then
+    echo "[$DATE] --> Completed: restic snapshot" >> "$LOGFILE"
+    echo "[$DATE] --> Completed: restic snapshot" >> "$SUMMARY_LOGFILE"
+else
+    echo "[$DATE] !! ERROR during restic snapshot (exit $RC)" >> "$LOGFILE"
+    echo "[$DATE] !! ERROR during restic snapshot (exit $RC)" >> "$SUMMARY_LOGFILE"
+    FAILED="$FAILED restic"
+fi
+
+if [ -n "$FAILED" ]; then
+    /usr/local/bin/homeserver-notify.sh "Backup failed: docker-volume" "실패:$FAILED / 로그: $LOGFILE" >> "$LOGFILE" 2>&1
+fi
 
 END_TIME=$(date "+%Y-%m-%d %H:%M:%S")
 END_TIMESTAMP=$(date +%s)

@@ -116,7 +116,7 @@ crontab -e  # 일반 사용자 크론탭
 0 2 1 * * /usr/local/bin/restic-sync-to-s3.sh
 
 # 매월 1일 새벽 4시: Docker 볼륨 백업 (2시간 여유)
-0 4 1 * * /usr/local/bin/docker-volume-backup.sh
+0 4 * * * /usr/local/bin/docker-volume-backup.sh
 ```
 
 ### 로그 확인
