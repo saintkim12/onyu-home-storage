@@ -60,15 +60,16 @@ restic -r /mnt/exthdd02/restored-restic-repo --insecure-no-password restore late
 
 그래서 **MinIO가 떠 있는 동안 데이터 디렉터리에 직접 쓰지 않습니다.** 멈춘 상태에서 교체합니다.
 
-1. album-vm: Immich 스택을 Portainer에서 중지합니다.
+1. album-vm: Immich 스택(server, ML, redis, postgres)을 Portainer에서 모두 중지합니다.
 2. storage: `sudo systemctl stop minio.service`
-3. 기존 `/mnt/exthdd02/minio/data/immich`를 `/mnt/exthdd02/minio/immich.before-restore`로 옮겨 보관합니다. data 디렉터리 밖으로 옮겨야 MinIO가 새 버킷으로 인식하지 않습니다. 두 벌을 둘 디스크 여유가 있는지 먼저 확인합니다.
+3. 기존 `/mnt/exthdd02/minio/data/immich`를 `/mnt/exthdd02/minio/immich.before-restore`로 옮겨 보관합니다. data 디렉터리 밖으로 옮겨야 MinIO가 새 버킷으로 인식하지 않습니다.
 4. 복원본을 제자리에 복사합니다: `sudo cp -a <결과 경로> /mnt/exthdd02/minio/data/immich`
-   - 소유자는 `root:root`로 둡니다. 기존 가이드의 `chown -R 1000:1000`은 틀렸습니다. MinIO가 root로 실행되고 데이터도 root 소유입니다.
-   - 복사 후 `find ... ! -user root`로 root가 아닌 파일이 없는지 확인합니다.
+   - 복원은 일반 사용자(restic, sudo 없음)로 하므로 복사본은 그 사용자 소유입니다. 그대로 두면 안 됩니다.
+   - `sudo chown -R root:root /mnt/exthdd02/minio/data/immich`: 현재 데이터는 전부 root 소유이므로 MinIO를 시작하기 전에 맞춥니다. 기존 가이드의 `chown -R 1000:1000`은 틀렸습니다. MinIO는 root로 실행됩니다.
+   - `sudo find /mnt/exthdd02/minio/data/immich ! -user root | head`가 비어 있는지 확인합니다.
 5. `sudo systemctl start minio.service`, 그다음 `systemctl is-active minio.service`와 `journalctl -u minio.service -n 50 --no-pager`에서 에러가 없는지 봅니다.
 6. album-vm: rclone 마운트가 옛 캐시를 들고 있을 수 있으니 `/etc/local.d/rclone.start`를 다시 실행하거나 재부팅합니다. 캐시 갱신이 필요한지는 미검증입니다.
-7. album-vm: Immich 스택을 시작하고 [5](#5-immich-db-복구-파일과-맞추기)의 DB를 맞춘 뒤 [7](#7-복구-후-점검)을 봅니다.
+7. Immich 서버와 ML 컨테이너는 아직 켜지 않습니다. [5](#5-immich-db-복구-파일과-맞추기)의 DB 복구가 끝난 뒤에 시작합니다.
 
 **일부 파일만 되돌릴 때**도 데이터 디렉터리에 직접 복사하지 않습니다. MinIO가 떠 있는 상태에서 S3 API로 넣습니다 (`mc cp`). mc alias 설정은 미검증입니다.
 
@@ -86,14 +87,14 @@ DB 백업은 두 가지입니다.
 **논리 덤프 복구 (기본):**
 
 1. §1 또는 §2로 복원하면 `<결과 경로>/backups/` 아래에 덤프가 같이 나옵니다. 가장 최신 것을 고릅니다.
-2. Portainer에서 `immich_server`와 `immich_machine_learning`을 중지합니다. `immich_postgres`는 실행 상태로 둡니다.
+2. Immich 스택은 §4에서 중지된 상태입니다. Portainer에서 `immich_postgres`만 시작합니다.
 3. DB에 덤프를 넣습니다. DB 이름, 사용자, 비밀번호는 Portainer 스택 Env의 `DB_DATABASE_NAME`, `DB_USERNAME`, `DB_PASSWORD` 값을 씁니다. 정확한 명령(압축 해제, 파이프, search_path 처리)은 Immich 공식 복원 문서를 따릅니다. 이 저장소에서는 미검증입니다.
-4. Immich 서버 컨테이너를 시작하고 마이그레이션 로그에 에러가 없는지 봅니다.
+4. `immich_server`와 `immich_machine_learning`을 시작하고 마이그레이션 로그에 에러가 없는지 봅니다. Immich 서버는 이 단계에서 처음 켭니다.
 
 **raw 복사본 복구 (최후 수단, 미검증):**
 
 1. §6으로 `<임시 경로>/mnt/exthdd02/backup-docker/album-vm/immich-db/`를 꺼냅니다.
-2. Immich 스택을 중지합니다 (postgres 포함).
+2. Immich 스택은 §4에서 이미 중지된 상태입니다.
 3. 기존 `/opt/data/immich-db`는 이름을 바꿔 보관하고, 복원본을 넣습니다. 소유자는 기존 디렉터리와 같게 맞춥니다 (확인됨: uid 999, 권한 700).
 4. 스택을 시작하고 [7](#7-복구-후-점검)을 봅니다.
 
