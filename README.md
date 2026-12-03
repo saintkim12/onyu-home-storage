@@ -22,6 +22,18 @@
 - 알림 설정 `~/.config/homeserver-notify.env` (NTFY_URL, NTFY_TOKEN)은 git 밖에 둡니다.
 - crontab은 git 밖에서 관리합니다. 등록된 항목은 [BACKUP.md](BACKUP.md)에 있습니다.
 
+## 호스트 재구축
+
+1. 외장 HDD를 `/mnt/exthdd02`에 마운트합니다 (fstab, UUID, `nofail`).
+2. 이 저장소를 `/opt/setup/storage`에 클론합니다. `minio.service`가 이 경로를 씁니다.
+3. `cd /opt/setup/storage/minio && sudo ./init.sh`: 바이너리, `.env`, `minio.service`를 만듭니다. `.env`를 새로 쓰므로 기존 데이터에 붙일 때는 보관해 둔 `.env` 사본으로 덮어씁니다. 사본은 git에 없습니다.
+4. 백업 스크립트 4개(`restic-backup-immich.sh`, `restic-sync-to-s3.sh`, `docker-volume-backup.sh`, `homeserver-notify.sh`)를 `/usr/local/bin`에 복사하고 실행 권한을 줍니다.
+5. 패키지: `restic`, `mc`(`/usr/local/bin/mc`), AWS CLI, `jq`, `bc` (Glacier 스크립트가 씀).
+6. 설정: `~/.config/homeserver-notify.env`, mc alias `aws`, `aws configure`. 자격증명은 git 밖에 둡니다.
+7. 각 VM(service-vm, album-vm)의 root가 이 호스트에서 SSH 키로 접속할 수 있어야 합니다 (`docker-volume-backup.sh` 헤더 참고).
+8. 일반 사용자의 crontab에 [BACKUP.md](BACKUP.md)의 3줄을 등록합니다.
+9. 확인: `systemctl status minio.service`, `restic -r <저장소> --insecure-no-password snapshots`.
+
 ## 문서
 
 - 백업: [BACKUP.md](BACKUP.md)
