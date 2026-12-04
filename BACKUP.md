@@ -6,7 +6,7 @@ storage 호스트(raspberrypi)가 세 가지를 백업합니다: Immich 데이�
 
 - **MinIO 버킷 `lanraragi`와 `pinchflat`**: 어떤 스크립트도 포함하지 않습니다. restic 백업 대상은 `immich` 디렉터리뿐입니다 (확인됨). 현재 복구 수단이 없습니다.
 - **dev-vm**: 대상이 아닙니다.
-- **`/opt/data/immich-db` raw 복사본**: 실행 중에 복사되므로 일관성이 보장되지 않습니다. Immich DB의 기본 복구 수단은 MinIO 안의 `backups/` 덤프입니다 ([RESTORE 5절](https://github.com/saintkim12/onyu-home-storage/blob/main/RESTORE.md)).
+- **`/opt/data/immich-db` raw 복사본**: 실행 중에 복사되므로 일관성이 보장되지 않습니다. Immich DB의 기본 복구 수단은 MinIO 안의 `backups/` 덤프입니다 ([RESTORE 5절](https://github.com/saintkim12/onyu-home-storage/blob/deploy/RESTORE.md)).
 
 ## crontab
 
@@ -53,4 +53,4 @@ storage 호스트(raspberrypi)가 세 가지를 백업합니다: Immich 데이�
 ## 6. 확인
 
 - 스냅샷 목록: `restic -r /mnt/exthdd02/immich-archive-restic/restic --insecure-no-password snapshots`
-- 복원 테스트: `test-restore-quarterly.sh`는 crontab에 없으니 분기마다 수동으로 실행합니다. 복구 절차는 [RESTORE.md](https://github.com/saintkim12/onyu-home-storage/blob/main/RESTORE.md)입니다.
+- 복원 테스트: `test-restore-quarterly.sh`는 crontab에 없으니 분기마다 수동으로 실행합니다. 복구 절차는 [RESTORE.md](https://github.com/saintkim12/onyu-home-storage/blob/deploy/RESTORE.md)입니다.
